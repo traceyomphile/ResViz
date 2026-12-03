@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: resviz-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
 
   # ==========================
@@ -153,6 +157,31 @@ jobs:
 
           rm -f "$COOKIE_FILE"
 
+
+      - name: Package tested Docker images
+        if: github.event_name == 'push' && github.ref == 'refs/heads/ScrumMaster'
+        run: |
+          BACKEND="ghcr.io/traceyomphile/resviz-backend"
+          FRONTEND="ghcr.io/traceyomphile/resviz-frontend"
+          TAG="sha-${GITHUB_SHA}"
+
+          docker tag "$(docker compose images -q backend)" "$BACKEND:$TAG"
+          docker tag "$(docker compose images -q frontend)" "$FRONTEND:$TAG"
+
+          docker save "$BACKEND:$TAG" "$FRONTEND:$TAG" \
+            | gzip > resviz-images.tar.gz
+
+      - name: Upload tested images
+        if: github.event_name == 'push' && github.ref == 'refs/heads/ScrumMaster'
+        uses: actions/upload-artifact@v7
+        with:
+          name: resviz-tested-images
+          path: resviz-images.tar.gz
+          retention-days: 3
+          compression-level: 0
+          overwrite: true
+          if-no-files-found: error
+
       - name: Display container logs on failure
         if: failure()
         run: docker compose logs
@@ -160,3 +189,57 @@ jobs:
       - name: Stop containers
         if: always()
         run: docker compose down -v
+
+
+  # ==========================
+  # Continuous Delivery
+  # ==========================
+
+  publish:
+    name: Publish Docker Images
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    needs:
+      - docker
+
+    if: github.event_name == 'push' && github.ref == 'refs/heads/ScrumMaster'
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Download tested images
+        uses: actions/download-artifact@v8
+        with:
+          name: resviz-tested-images
+
+      - name: Load Docker images
+        run: docker load -i resviz-images.tar.gz
+
+      - name: Authenticate with GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io \
+            -u "$GITHUB_ACTOR" --password-stdin
+
+      - name: Publish Docker images
+        run: |
+          BACKEND="ghcr.io/traceyomphile/resviz-backend"
+          FRONTEND="ghcr.io/traceyomphile/resviz-frontend"
+          TAG="sha-${GITHUB_SHA}"
+
+          docker push "$BACKEND:$TAG"
+          docker push "$FRONTEND:$TAG"
+
+          docker tag "$BACKEND:$TAG" "$BACKEND:latest"
+          docker tag "$FRONTEND:$TAG" "$FRONTEND:latest"
+
+          docker push "$BACKEND:latest"
+          docker push "$FRONTEND:latest"
+
+      - name: Log out of GHCR
+        if: always()
+        run: docker logout ghcr.io

@@ -1,6 +1,9 @@
 
 FROM python:3.12-slim
 
+LABEL org.opencontainers.image.source="https://github.com/traceyomphile/ResViz"
+LABEL org.opencontainers.image.description="ResViz FastAPI backend"
+
 WORKDIR /app
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
