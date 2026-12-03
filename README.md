@@ -38,6 +38,14 @@ Resolution is a fundamental inference rule in automated reasoning. However, even
 
 ResViz makes these intermediate operations visible. Users can construct their own logical examples, inspect CNF transformations and follow the inferences leading to the empty clause. The application brings together theoretical computer science, symbolic AI, algorithms, API development and interactive visualisation in a single learning environment.
 
+## DEMO
+
+
+
+https://github.com/user-attachments/assets/432bf2b3-3bb2-4b71-b27e-97d895154396
+
+
+
 ## Features
 
 | Area | Implemented functionality |
