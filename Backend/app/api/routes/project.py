@@ -20,14 +20,14 @@ from app.services.SessionManager import session_manager
 
 project_router = APIRouter(prefix='/projects', tags=['Projects'])
 
-async def require_session(request: Request, x_tab_id: str = Header(alias='X-Tab-ID')) -> str:
+async def require_session(request: Request, x_tab_id: str = Header(alias='X-Tab-ID')) -> SessionResponse:
     """
     Ensure that the request belongs to a valid, non-expired ResViz session.
     Returns the session ID if the session exists.
     """
     if not x_tab_id:
         raise HTTPException(
-            status_code=status.HTTP_404_BAD_REQUEST,
+            status_code=status.HTTP_400_BAD_REQUEST,
             detail='Missing X-Tab-ID header',
         )
 

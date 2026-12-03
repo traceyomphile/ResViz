@@ -1,109 +1,70 @@
-.PHONY: \
-	install install-dev \
-	install-backend install-backend-dev install-frontend \
-	backend frontend dev \
-	test test-backend build-frontend \
-	clean help
+# Local development commands for Linux, macOS and WSL.
+.DEFAULT_GOAL := help
+.PHONY: help install install-dev install-backend install-backend-dev install-frontend backend frontend dev redis-start redis-stop redis-status test test-backend test-frontend lint-frontend build-frontend clean
 
-BACKEND_DIR := backend
+BACKEND_DIR := Backend
 FRONTEND_DIR := frontend
 VENV := $(BACKEND_DIR)/.venv
-
-# Virtual environments use different executable directories on Windows.
 ifeq ($(OS),Windows_NT)
-	PYTHON := python
-	VENV_BIN := $(VENV)/Scripts
+PYTHON ?= python
+VENV_BIN := $(VENV)/Scripts
 else
-	PYTHON := python3
-	VENV_BIN := $(VENV)/bin
+PYTHON ?= python3
+VENV_BIN := $(VENV)/bin
 endif
-
 PY := $(VENV_BIN)/python
-NPM := npm
+NPM ?= npm
 
-# Display available commands.
 help:
-	@echo "Available commands:"
-	@echo "  make install              Install production dependencies"
-	@echo "  make install-dev          Install development dependencies"
-	@echo "  make backend              Start FastAPI on port 8000"
-	@echo "  make frontend             Start Vite on port 5173"
-	@echo "  make dev                  Start backend and frontend"
-	@echo "  make test                 Run backend tests"
-	@echo "  make build-frontend       Build the production frontend"
-	@echo "  make clean                Remove generated dependencies and builds"
+	@echo "make install          Install backend and frontend dependencies"
+	@echo "make install-dev      Also install backend test dependencies"
+	@echo "make redis-start      Start Redis (Ubuntu/WSL or Homebrew)"
+	@echo "make dev              Start Redis and both development servers"
+	@echo "make backend          Start FastAPI on port 8000"
+	@echo "make frontend         Start Vite on port 5173"
+	@echo "make test             Run backend and frontend tests"
+	@echo "make test-backend     Run Python unit tests"
+	@echo "make test-frontend    Run Vitest"
+	@echo "make lint-frontend    Run ESLint"
+	@echo "make build-frontend   Type-check and build the frontend"
+	@echo "make clean            Remove generated environments and builds (not data)"
 
-# Start redis
 redis-start:
-	@redis-cli ping >/dev/null 2>&1 || sudo service redis-server start
+	@redis-cli ping >/dev/null 2>&1 || { if [ "$$(uname -s)" = Darwin ]; then brew services start redis; else sudo service redis-server start; fi; }
 	@redis-cli ping
-
 redis-stop:
-	sudo service redis-server stop
-
+	@if [ "$$(uname -s)" = Darwin ]; then brew services stop redis; else sudo service redis-server stop; fi
 redis-status:
 	redis-cli ping
 
-# Install production dependencies.
 install: install-backend install-frontend
-
-# Install development and testing dependencies.
 install-dev: install-backend-dev install-frontend
-
 install-backend:
 	$(PYTHON) -m venv $(VENV)
 	$(PY) -m pip install --upgrade pip
 	$(PY) -m pip install -r $(BACKEND_DIR)/requirements.txt
-
-install-backend-dev:
-	$(PYTHON) -m venv $(VENV)
-	$(PY) -m pip install --upgrade pip
-	$(PY) -m pip install -r $(BACKEND_DIR)/requirements-dev.txt
-
-# npm ci uses the committed package-lock.json.
+install-backend-dev: install-backend
+	$(PY) -m pip install -r $(BACKEND_DIR)/tests/requirements-test.txt
 install-frontend:
 	cd $(FRONTEND_DIR) && $(NPM) ci
 
-# Run backend at http://127.0.0.1:8000
 backend:
-	$(PY) -m uvicorn app.main:app \
-		--reload \
-		--host 0.0.0.0 \
-		--port 8000 \
-		--app-dir $(BACKEND_DIR)
-
-# Run frontend at http://localhost:5173
+	$(PY) -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000 --app-dir $(BACKEND_DIR)
 frontend:
-	cd $(FRONTEND_DIR) && $(NPM) run dev -- --host 0.0.0.0
-
-# Run both processes in parallel.
-# Ctrl+C stops the Make job and both child processes.
+	cd $(FRONTEND_DIR) && $(NPM) run dev
+# Configure Backend/.env before running dev.
 dev: redis-start
 	$(MAKE) --no-print-directory -j2 backend frontend
 
-test: test-backend
-
+test: test-backend test-frontend
 test-backend:
-	$(PY) $(BACKEND_DIR)/tests/run_tests.py
-
+	$(PY) $(BACKEND_DIR)/run_tests.py
+test-frontend:
+	cd $(FRONTEND_DIR) && $(NPM) test
+lint-frontend:
+	cd $(FRONTEND_DIR) && $(NPM) run lint
 build-frontend:
 	cd $(FRONTEND_DIR) && $(NPM) run build
-
 clean:
-	rm -rf \
-		$(VENV) \
-		$(BACKEND_DIR)/.pytest_cache \
-		$(BACKEND_DIR)/data \
-		$(FRONTEND_DIR)/node_modules \
-		$(FRONTEND_DIR)/dist
+	rm -rf $(VENV) $(BACKEND_DIR)/.pytest_cache $(FRONTEND_DIR)/node_modules $(FRONTEND_DIR)/dist
 
-clean-backend:
-	rm -rf \
-		$(VENV) \
-		$(BACKEND_DIR)/.pytest_cache \
-		$(BACKEND_DIR)/data
-
-clean-frontend:
-	rm -rf \
-		$(FRONTEND_DIR)/node_modules \
-		$(FRONTEND_DIR)/dist
