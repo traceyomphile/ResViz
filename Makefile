@@ -2,6 +2,26 @@
 .DEFAULT_GOAL := help
 .PHONY: help install install-dev install-backend install-backend-dev install-frontend backend frontend dev redis-start redis-stop redis-status test test-backend test-frontend lint-frontend build-frontend clean
 
+.PHONY: docker-build docker-up docker-down docker-logs docker-status docker-restart
+
+docker-build:
+	docker compose build
+
+docker-up:
+	docker compose up --build -d
+
+docker-down:
+	docker compose down
+
+docker-logs:
+	docker compose logs -f
+
+docker-status:
+	docker compose ps
+
+docker-restart:
+	docker compose restart
+
 BACKEND_DIR := Backend
 FRONTEND_DIR := frontend
 VENV := $(BACKEND_DIR)/.venv
