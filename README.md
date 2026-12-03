@@ -6,6 +6,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-Frontend-3178C6?logo=typescript&logoColor=white)
 ![Redis](https://img.shields.io/badge/Redis-Session%20storage-DC382D?logo=redis&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)
+[![ResViz CI](https://github.com/traceyomphile/ResViz/actions/workflows/ci.yml/badge.svg?branch=ScrumMaster)](https://github.com/traceyomphile/ResViz/actions/workflows/ci.yml)
 
 **An interactive, browser-based tool for understanding automated reasoning in propositional logic.**
 
