@@ -23,7 +23,7 @@ def _get_or_create_browser_id(request: Request, response: Response) -> str:
         key=settings.session_cookie_name,
         value=browser_id,
         httponly=True,
-        secure=False,
+        secure=IS_PRODUCTION,
         samesite='lax',
         path='/',
     )

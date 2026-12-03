@@ -39,7 +39,7 @@ class KnowledgeBaseEntry(BaseModel):
     formulas: list[Node]
 
     annotations: list[str] = Field(default_factory=list)
-    goal: Node | Node = None
+    goal: Node | None = None
 
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 

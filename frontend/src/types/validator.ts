@@ -145,7 +145,7 @@ function  tokenize(formula:string):Token[]{
             continue;
         }
 /*atomic propositions */
-        if (/[A-Za-z_]/.test(char)) {
+        if (/[A-Za-z]/.test(char)) {
             const start= pos;
 
             pos++;

@@ -1,75 +1,41 @@
-# React + TypeScript + Vite
+# ResViz frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+The React/TypeScript interface provides a project dashboard, named knowledge-base editor, formula validation, CNF conversion review, interactive proof tree and light/dark themes. See the [main README](../README.md) for the reasoning algorithms and full repository structure.
 
-Currently, two official plugins are available:
+## Structure
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```text
+src/
+├── api/          # Session, projects, knowledge-base API clients
+├── components/   # Workspace, proof views, navigation and dialogs
+├── context/      # Theme provider
+├── types/        # Navigation, session and validation types
+├── utils/        # KB file parsing and proof graph helpers
+├── test/         # Vitest/jsdom setup
+├── App.tsx       # Application workflow and state
+└── main.tsx      # React entry point
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+## Run
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+Use Node 24 LTS or a compatible modern Node version. Start Redis and FastAPI using the [backend setup instructions](../README.md#getting-started), then from `frontend/`:
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+npm ci
+npm run dev
 ```
+
+Open the address printed by Vite. The default proxy forwards `/api` to `http://127.0.0.1:8000`. Set `BACKEND_URL` in `.env` only if the backend is elsewhere, and leave `VITE_API_URL` empty for cookie-based same-origin development. The browser sends `X-Tab-ID` and includes the HTTP-only cookie through `credentials: include`.
+
+## Checks
+
+```bash
+npm test
+npm run lint
+npm run typecheck
+npm run build
+```
+
+Use `npm run test:watch` for interactive test development and `npm run preview` to preview the built bundle while the backend is running. Deploy `dist/` behind a production reverse proxy; Vite preview is for local verification.
+
+See [troubleshooting and optional HTTPS setup](../README.md#getting-started) for WSL and network development.

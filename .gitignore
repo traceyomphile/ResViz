@@ -10,3 +10,12 @@ frontend/dist/
 *.out
 
 apply_resviz_fixes.py
+
+# Local environments and generated credentials
+Backend/.venv/
+Backend/.pytest_cache/
+.env.local
+.env.*.local
+frontend/certs/
+resviz-cookies.txt
+Backend/.env.test

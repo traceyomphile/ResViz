@@ -1,5 +1,7 @@
 import json
 import unittest
+from datetime import datetime, timedelta, timezone
+from app.schemas.session import SessionResponse
 from unittest.mock import AsyncMock, patch
 
 from fastapi import HTTPException, UploadFile
@@ -7,6 +9,12 @@ from fastapi import HTTPException, UploadFile
 from app.api.routes.project import export_project, import_project
 from app.schemas.project import Project
 from app.services.ProjectManager import ProjectManager
+
+
+def make_session():
+    now = datetime.now(timezone.utc)
+    return SessionResponse(session_id="session-1", created_at=now,
+                           expires_at=now + timedelta(minutes=20))
 
 
 class ProjectImportExportManagerTests(unittest.IsolatedAsyncioTestCase):
@@ -61,20 +69,20 @@ class ProjectImportExportRouteTests(unittest.IsolatedAsyncioTestCase):
     async def test_route_rejects_non_json_extension(self):
         file = UploadFile(filename="project.txt", file=__import__("io").BytesIO(b"{}"))
         with self.assertRaises(HTTPException) as raised:
-            await import_project(file, session_id="session-1")
+            await import_project(file, session=make_session())
         self.assertEqual(raised.exception.status_code, 415)
 
     async def test_route_rejects_invalid_project_schema(self):
         file = UploadFile(filename="project.json", file=__import__("io").BytesIO(b'{"name":"Missing id"}'))
         with self.assertRaises(HTTPException) as raised:
-            await import_project(file, session_id="session-1")
+            await import_project(file, session=make_session())
         self.assertEqual(raised.exception.status_code, 422)
 
     async def test_route_returns_conflict_for_duplicate(self):
         file = UploadFile(filename="project.json", file=__import__("io").BytesIO(b'{"project_id":"project-1"}'))
         with patch("app.api.routes.project.project_manager.import_project", AsyncMock(side_effect=FileExistsError)):
             with self.assertRaises(HTTPException) as raised:
-                await import_project(file, session_id="session-1")
+                await import_project(file, session=make_session())
         self.assertEqual(raised.exception.status_code, 409)
 
     async def test_route_export_uses_safe_attachment_filename(self):
@@ -82,14 +90,14 @@ class ProjectImportExportRouteTests(unittest.IsolatedAsyncioTestCase):
             "app.api.routes.project.project_manager.export_project",
             AsyncMock(return_value='{"project_id":"unsafe/id"}'),
         ):
-            response = await export_project("unsafe/id", session_id="session-1")
+            response = await export_project("unsafe/id", session=make_session())
         self.assertEqual(response.media_type, "application/json")
         self.assertIn("unsafe_id.json", response.headers["content-disposition"])
 
     async def test_route_export_reports_missing_project(self):
         with patch("app.api.routes.project.project_manager.export_project", AsyncMock(return_value=None)):
             with self.assertRaises(HTTPException) as raised:
-                await export_project("missing", session_id="session-1")
+                await export_project("missing", session=make_session())
         self.assertEqual(raised.exception.status_code, 404)
 
 

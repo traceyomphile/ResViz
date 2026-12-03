@@ -8,7 +8,7 @@ import {KnowledgeBaseDialog} from './components/KnowledgeBaseDialog';
 import {RenameProjectDialog} from './components/RenameProjectDialog';
 import SplashScreen from './components/SplashScreen';
 import {LandingView} from './components/LandingView';
-import {AppShell, GuideView, ThemeToggle, SessionMenu, type Section} from './components/AppShell';
+import {AppShell, GuideView, ThemeToggle, SessionMenu, type Section} from './components/Appshell';
 import {ProjectView} from './components/ProjectView';
 import {KBWorkspace, type WorkspaceData} from './components/KBWorkspace';
 import {CnfCompleteView, ResolutionView} from './components/ResolutionView';

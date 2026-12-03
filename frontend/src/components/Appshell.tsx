@@ -12,25 +12,392 @@ export function SessionMenu() {
   const [open, setOpen] = useState(false);
   return <div className="session-menu"><button type="button" className="avatar" aria-label="Session information" aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="user" size={20} /></button>{open && <div className="session-popover"><strong>Guest workspace</strong><p>Your projects belong to this browser tab. Sessions expire after two hours of inactivity. Export your work to keep a copy.</p><button className="text-button" onClick={() => setOpen(false)}>Close</button></div>}</div>;
 }
-export function AppShell({children, section = 'projects', projectName, stage = 1, onNavigate, onHome, onStage, onRename, busy, knowledgeBases = [], activeKnowledgeBaseId, onKnowledgeBase, onAddKnowledgeBase, onDeleteKnowledgeBase}: {
-  knowledgeBases?: SavedProjectKB[]; activeKnowledgeBaseId?: string; onKnowledgeBase?(id: string): void; onAddKnowledgeBase?(): void; onDeleteKnowledgeBase?(id: string): void;
-  children: ReactNode; section?: Section; projectName?: string; stage?: number;
-  onNavigate(section: Section): void; onHome(): void; onStage?(stage: number): void; onRename?(): void; busy?: boolean;
-}) {
-  return <div className={`app-shell ${projectName ? 'app-shell--workspace' : ''} ${stage === 3 ? 'app-shell--resolution' : ''}`}>
-    <aside className="sidebar">
-      <div className="sidebar-brand"><Brand onClick={onHome} /><p>{projectName ? 'Logic  ·  Visualized' : 'Visualize. Reason. Learn.'}</p></div>
-      {projectName ? <>
-        <div className="current-project"><span className="sidebar-label">Current project</span><strong><span>{projectName}</span><button className="rename-project" disabled={busy} onClick={onRename} aria-label="Rename project"><Icon name="edit" size={17} /></button></strong></div>
-        <nav className="sidebar-knowledge-bases" aria-label="Project knowledge bases"><div className="sidebar-kb-heading"><span className="sidebar-label">Knowledge Bases</span><span>{knowledgeBases.length}</span></div><div className="sidebar-kb-list">{knowledgeBases.map(kb => <div className="sidebar-kb-entry" key={kb.id}><button className={kb.id === activeKnowledgeBaseId ? 'active' : ''} aria-current={kb.id === activeKnowledgeBaseId ? 'page' : undefined} disabled={busy} title={kb.name} onClick={() => onKnowledgeBase?.(kb.id)}><Icon name="file" size={17} /><span>{kb.name}<small>{kb.formulas.length} {kb.formulas.length === 1 ? 'formula' : 'formulas'}</small></span></button><button className="sidebar-delete-kb" disabled={busy} title={`Delete ${kb.name}`} aria-label={`Delete knowledge base "${kb.name}"`} onClick={() => onDeleteKnowledgeBase?.(kb.id)}><Icon name="trash" size={15} /></button></div>)}</div>{!knowledgeBases.length && <p>No knowledge bases yet.</p>}<button className="sidebar-add-kb" disabled={busy} onClick={onAddKnowledgeBase} aria-label="Add knowledge base"><Icon name="plus" size={18} /><span>Add KB</span></button></nav>
-        <div className="pipeline"><span className="sidebar-label">Reasoning pipeline</span>{[
-          ['Knowledge Base', 'Build or select your KB'], ['CNF Conversion', 'Convert formulas to clauses'], ['Resolution', 'Trace the proof'],
-        ].map(([title, description], i) => <button className={`pipeline-step ${stage === i + 1 ? 'active' : ''} ${stage > i + 1 ? 'complete' : ''}`} key={title} disabled={busy || i + 1 > stage} onClick={() => onStage?.(i + 1)}><span className="pipeline-number">{i + 1}</span><span><strong>{title}</strong><small>{description}</small></span>{stage > i + 1 && <span className="pipeline-check"><Icon name="check" size={14} /></span>}</button>)}</div>
-        <button className="sidebar-back" onClick={() => onNavigate('projects')}><Icon name="back" size={19} />Back to Projects</button>
-      </> : <><nav className="sidebar-nav" aria-label="Main navigation">{(['projects', 'learn', 'help'] as const).map(item => <button className={section === item ? 'active' : ''} key={item} onClick={() => onNavigate(item)}><Icon name={item === 'projects' ? 'folder' : item} size={26} />{item[0].toUpperCase() + item.slice(1)}</button>)}</nav><footer className="sidebar-footer"><span>Resolution Logic for Everyone</span><small>v1.0.0</small></footer></>}
-    </aside><div className="main-content">{children}</div>
-  </div>;
+
+interface AppShellProps {
+  children: ReactNode
+  section?: Section
+  projectName?: string
+  stage?: number
+  busy?: boolean
+
+  knowledgeBases?: SavedProjectKB[]
+  activeKnowledgeBaseId?: string
+
+  onKnowledgeBase?(id: string): void
+  onEditKnowledgeBase?(id: string): void
+  onExportKnowledgeBase?(id: string): void
+  onDeleteKnowledgeBase?(id: string): void
+  onAddKnowledgeBase?(): void
+
+  onNavigate(section: Section): void
+  onHome(): void
+  onStage?(stage: number): void
+  onRename?(): void
 }
+
+export function AppShell({
+  children,
+  section = 'projects',
+  projectName,
+  stage = 1,
+  onNavigate,
+  onHome,
+  onStage,
+  onRename,
+  busy,
+  knowledgeBases = [],
+  activeKnowledgeBaseId,
+  onKnowledgeBase,
+  onEditKnowledgeBase,
+  onExportKnowledgeBase,
+  onAddKnowledgeBase,
+  onDeleteKnowledgeBase,
+}: AppShellProps) {
+
+  const [openMenuId, setOpenMenuId] =
+    useState<string | null>(null)
+
+  function runKnowledgeBaseAction(
+    action: ((id: string) => void) | undefined,
+    id: string
+  ) {
+    setOpenMenuId(null)
+    action?.(id)
+  }
+
+  return (
+    <div
+      className={`app-shell ${
+        projectName ? 'app-shell--workspace' : ''
+      } ${
+        stage === 3 ? 'app-shell--resolution' : ''
+      }`}
+    >
+      <aside className="sidebar">
+
+        <div className="sidebar-brand">
+          <Brand onClick={onHome} />
+
+          <p>
+            {projectName
+              ? 'Logic · Visualized'
+              : 'Visualize. Reason. Learn.'}
+          </p>
+        </div>
+
+        {projectName ? (
+          <>
+            <div className="current-project">
+              <span className="sidebar-label">
+                Current project
+              </span>
+
+              <strong>
+                <span>{projectName}</span>
+
+                <button
+                  type="button"
+                  className="rename-project"
+                  disabled={busy}
+                  onClick={onRename}
+                  aria-label="Rename project"
+                >
+                  <Icon name="edit" size={17} />
+                </button>
+              </strong>
+            </div>
+
+            <nav
+              className="sidebar-knowledge-bases"
+              aria-label="Project knowledge bases"
+            >
+              <div className="sidebar-kb-heading">
+                <span className="sidebar-label">
+                  Knowledge Bases
+                </span>
+
+                <span>{knowledgeBases.length}</span>
+              </div>
+
+              <div className="sidebar-kb-list">
+
+                {knowledgeBases.map(kb => (
+                  <div
+                    className="sidebar-kb-entry"
+                    key={kb.id}
+                  >
+                    <button
+                      type="button"
+                      className={`sidebar-kb-main ${
+                        kb.id === activeKnowledgeBaseId
+                          ? 'active'
+                          : ''
+                      }`}
+                      aria-current={
+                        kb.id === activeKnowledgeBaseId
+                          ? 'page'
+                          : undefined
+                      }
+                      disabled={busy}
+                      title={kb.name}
+                      onClick={() =>
+                        runKnowledgeBaseAction(
+                          onKnowledgeBase,
+                          kb.id
+                        )
+                      }
+                    >
+                      <Icon name="file" size={17} />
+
+                      <span>
+                        {kb.name}
+
+                        <small>
+                          {kb.formulas.length}{' '}
+                          {kb.formulas.length === 1
+                            ? 'formula'
+                            : 'formulas'}
+                        </small>
+                      </span>
+                    </button>
+
+                    <div
+                      className="sidebar-kb-menu"
+                      onBlur={event => {
+                        if (
+                          !event.currentTarget.contains(
+                            event.relatedTarget
+                          )
+                        ) {
+                          setOpenMenuId(current =>
+                            current === kb.id
+                              ? null
+                              : current
+                          )
+                        }
+                      }}
+                      onKeyDown={event => {
+                        if (event.key === 'Escape') {
+                          setOpenMenuId(null)
+
+                          event.currentTarget
+                            .querySelector<HTMLButtonElement>(
+                              '.sidebar-kb-menu-trigger'
+                            )
+                            ?.focus()
+                        }
+                      }}
+                    >
+                      <button
+                        type="button"
+                        className="sidebar-kb-menu-trigger"
+                        disabled={busy}
+                        aria-label={`Options for ${kb.name}`}
+                        aria-expanded={openMenuId === kb.id}
+                        onClick={() =>
+                          setOpenMenuId(current =>
+                            current === kb.id ? null : kb.id
+                          )
+                        }
+                      >
+                        <Icon name="more" size={18} />
+                      </button>
+
+                      {openMenuId === kb.id && (
+                        <div className="sidebar-kb-menu-popover">
+
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() =>
+                              runKnowledgeBaseAction(
+                                onKnowledgeBase,
+                                kb.id
+                              )
+                            }
+                          >
+                            <Icon name="file" size={16} />
+                            View KB
+                          </button>
+
+                          {onEditKnowledgeBase && (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() =>
+                                runKnowledgeBaseAction(
+                                  onEditKnowledgeBase,
+                                  kb.id
+                                )
+                              }
+                            >
+                              <Icon name="edit" size={16} />
+                              Edit KB
+                            </button>
+                          )}
+
+                          {onExportKnowledgeBase && (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() =>
+                                runKnowledgeBaseAction(
+                                  onExportKnowledgeBase,
+                                  kb.id
+                                )
+                              }
+                            >
+                              <Icon name="download" size={16} />
+                              Export KB
+                            </button>
+                          )}
+
+                          {onDeleteKnowledgeBase && (
+                            <>
+                              <div className="sidebar-kb-menu-divider" />
+
+                              <button
+                                type="button"
+                                className="danger"
+                                disabled={busy}
+                                onClick={() =>
+                                  runKnowledgeBaseAction(
+                                    onDeleteKnowledgeBase,
+                                    kb.id
+                                  )
+                                }
+                              >
+                                <Icon name="trash" size={16} />
+                                Delete KB
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {!knowledgeBases.length && (
+                <p>No knowledge bases yet.</p>
+              )}
+
+              {onAddKnowledgeBase && (
+                <button
+                  type="button"
+                  className="sidebar-add-kb"
+                  disabled={busy}
+                  onClick={onAddKnowledgeBase}
+                  aria-label="Add knowledge base"
+                >
+                  <Icon name="plus" size={18} />
+                  <span>Add KB</span>
+                </button>
+              )}
+            </nav>
+
+            <div className="pipeline">
+              <span className="sidebar-label">
+                Reasoning pipeline
+              </span>
+
+              {[
+                [
+                  'Knowledge Base',
+                  'Build or select your KB'
+                ],
+                [
+                  'CNF Conversion',
+                  'Convert formulas to clauses'
+                ],
+                [
+                  'Resolution',
+                  'Trace the proof'
+                ],
+              ].map(([title, description], i) => (
+                <button
+                  type="button"
+                  className={`pipeline-step ${
+                    stage === i + 1 ? 'active' : ''
+                  } ${
+                    stage > i + 1 ? 'complete' : ''
+                  }`}
+                  key={title}
+                  disabled={busy || i + 1 > stage}
+                  onClick={() => onStage?.(i + 1)}
+                >
+                  <span className="pipeline-number">
+                    {i + 1}
+                  </span>
+
+                  <span>
+                    <strong>{title}</strong>
+                    <small>{description}</small>
+                  </span>
+
+                  {stage > i + 1 && (
+                    <span className="pipeline-check">
+                      <Icon name="check" size={14} />
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              className="sidebar-back"
+              onClick={() => onNavigate('projects')}
+            >
+              <Icon name="back" size={19} />
+              Back to Projects
+            </button>
+          </>
+        ) : (
+          <>
+            <nav
+              className="sidebar-nav"
+              aria-label="Main navigation"
+            >
+              {(
+                ['projects', 'learn', 'help'] as const
+              ).map(item => (
+                <button
+                  type="button"
+                  className={
+                    section === item ? 'active' : ''
+                  }
+                  key={item}
+                  onClick={() => onNavigate(item)}
+                >
+                  <Icon
+                    name={
+                      item === 'projects' ? 'folder' : item
+                    }
+                    size={26}
+                  />
+
+                  {item[0].toUpperCase() + item.slice(1)}
+                </button>
+              ))}
+            </nav>
+
+            <footer className="sidebar-footer">
+              <span>Resolution Logic for Everyone</span>
+              <small>v1.0.0</small>
+            </footer>
+          </>
+        )}
+      </aside>
+
+      <div className="main-content">
+        {children}
+      </div>
+    </div>
+  )
+}
+
 export function WorkspaceHeader({projectName, onProjects}: {projectName: string; onProjects(): void}) {
   return <header className="workspace-header"><nav aria-label="Breadcrumb"><button onClick={onProjects}>Projects</button><span>/</span><span>{projectName}</span></nav><div className="header-tools"><ThemeToggle /><SessionMenu /></div></header>;
 }

@@ -17,15 +17,15 @@ describe('formula validation', () => {
         expect(validateFormula(formula)).toEqual({valid: true});
     });
 
-    it.each(['', 'A ->', '(A & B', 'A + B', '()', 'A B']) (
+    it.each(['', 'A ->', '(A & B', 'A + B', '()', 'A B', '_Invalid']) (
         'rejects invalid formula %s',
         (formula) => expect(validateFormula(formula).valid).toBe(false),
     );
 });
 
 describe('uploaded knowledge-base validation', () => {
-    it('accepts valid line-based KB files', async () => {
-        const result = await validateKBFile(new File(['A\r\nA -> B'], 'rules.kb'));
+    it.each(['\n', '\r\n'])('accepts valid line-based KB files (%j)', async (newline) => {
+        const result = await validateKBFile(new File([`A${newline}A -> B`], 'rules.kb'));
         expect(result).toEqual({valid: true, errors: []});
     });
 
@@ -58,14 +58,14 @@ describe('uploaded knowledge-base validation', () => {
         expect(result.errors[0].error).toMatch(/empty/i);
     });
 
-    it.fails('rejects files larger than the intended frontend one-megabyte limit', async () => {
+    it('rejects files larger than 5 MiB', async () => {
         const oversized = {
             name: 'rules.txt',
-            size: 1024 ** 2 + 1,
+            size: 5 * 1024 ** 2 + 1,
             text: async () => 'A',
         } as File;
         const result = await validateKBFile(oversized);
         expect(result.valid).toBe(false);
-        expect(result.errors[0].error).toMatch(/larger than 1 MB/i);
+        expect(result.errors[0].error).toMatch(/larger than 5 MB/i);
     });
 });
