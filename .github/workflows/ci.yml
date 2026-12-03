@@ -225,20 +225,29 @@ jobs:
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io \
             -u "$GITHUB_ACTOR" --password-stdin
 
+
       - name: Publish Docker images
         run: |
           BACKEND="ghcr.io/traceyomphile/resviz-backend"
           FRONTEND="ghcr.io/traceyomphile/resviz-frontend"
           TAG="sha-${GITHUB_SHA}"
 
-          docker push "$BACKEND:$TAG"
-          docker push "$FRONTEND:$TAG"
+          docker version
+
+          docker image inspect "$BACKEND:$TAG" \
+            --format '{{.Os}}/{{.Architecture}}'
+
+          docker image inspect "$FRONTEND:$TAG" \
+            --format '{{.Os}}/{{.Architecture}}'
+
+          docker push --platform linux/amd64 "$BACKEND:$TAG"
+          docker push --platform linux/amd64 "$FRONTEND:$TAG"
 
           docker tag "$BACKEND:$TAG" "$BACKEND:latest"
           docker tag "$FRONTEND:$TAG" "$FRONTEND:latest"
 
-          docker push "$BACKEND:latest"
-          docker push "$FRONTEND:latest"
+          docker push --platform linux/amd64 "$BACKEND:latest"
+          docker push --platform linux/amd64 "$FRONTEND:latest"
 
       - name: Log out of GHCR
         if: always()
