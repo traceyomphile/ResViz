@@ -338,6 +338,78 @@ ResViz/
 
 For the most important frontend entry points, see [`App.tsx`](frontend/src/App.tsx), [`KBWorkspace.tsx`](frontend/src/components/KBWorkspace.tsx), [`ResolutionView.tsx`](frontend/src/components/ResolutionView.tsx) and [`FullResolutionView.tsx`](frontend/src/components/FullResolutionView.tsx). The backend reasoning entry point is [`conversion.py`](Backend/app/api/routes/conversion.py).
 
+
+## Quick Start — Docker
+
+ResViz supports containerised execution using Docker Compose. The frontend, backend and Redis database run as independent services, eliminating the need to manually install Python, Node.js or Redis.
+
+### Prerequisites
+
+- Docker Engine or Docker Desktop
+- Docker Compose v2
+- Git
+
+### Installation
+
+```bash
+git clone --branch ScrumMaster https://github.com/traceyomphile/ResViz.git
+cd ResViz
+
+cp Backend/.env.example Backend/.env
+```
+
+Generate a secure session secret:
+
+```bash
+python -c "import secrets; print(secrets.token_hex(64))"
+```
+
+Set `SESSION_SECRET` in `Backend/.env` to the generated value. Alternatively, use another cryptographically secure random generator if Python is not installed.
+
+Build and start the application:
+
+```bash
+docker compose up --build -d
+```
+
+Open **http://localhost:8080** in your browser.
+
+### Container Architecture
+
+| Service | Technology | Responsibility |
+|---|---|---|
+| Frontend | React, TypeScript, Nginx | User interface and API reverse proxy |
+| Backend | Python, FastAPI | Session management, CNF conversion and resolution |
+| Database | Redis | Temporary session and project storage |
+
+Only the frontend is exposed to the host. Communication between services occurs through Docker's internal network.
+
+### Docker Commands
+
+| Command | Description |
+|---|---|
+| `docker compose up --build -d` | Build and start all services |
+| `docker compose ps` | Inspect container status |
+| `docker compose logs -f` | Monitor application logs |
+| `docker compose down` | Stop the application |
+| `docker compose restart` | Restart the containers |
+
+### Verify Installation
+
+```bash
+curl -fsS http://localhost:8080/api/health
+docker compose exec redis redis-cli ping
+```
+
+Redis data is stored in a named Docker volume. Sessions and projects remain subject to their configured expiration periods. Export important projects before closing the application.
+
+**Warning:** Running `docker compose down -v` removes the Redis volume and its stored data.
+
+### Security
+
+Environment files containing secrets are excluded from version control and Docker images. The default Docker configuration is intended for local use. Public deployments require HTTPS and production cookie configuration.
+
+
 ## Getting started
 
 ### Prerequisites
