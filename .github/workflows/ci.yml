@@ -252,3 +252,59 @@ jobs:
       - name: Log out of GHCR
         if: always()
         run: docker logout ghcr.io
+
+
+  # ==========================
+  # Continuous Deployment
+  # ==========================
+
+  deploy_backend:
+    name: Deploy Backend to Render
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    needs:
+      - publish
+
+    if: github.event_name == 'push' && github.ref == 'refs/heads/ScrumMaster'
+
+    permissions: {}
+
+    steps:
+      - name: Trigger Render deployment
+        env:
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK" ]; then
+            echo "RENDER_DEPLOY_HOOK is not configured."
+            exit 1
+          fi
+
+          IMAGE="ghcr.io/traceyomphile/resviz-backend:sha-${GITHUB_SHA}"
+
+          echo "Requesting deployment of $IMAGE"
+
+          STATUS=$(curl \
+            --silent \
+            --show-error \
+            --fail \
+            --max-time 30 \
+            --get \
+            --data-urlencode "imgURL=$IMAGE" \
+            --output "$RUNNER_TEMP/render-deploy.json" \
+            --write-out "%{http_code}" \
+            "$RENDER_DEPLOY_HOOK")
+
+          case "$STATUS" in
+            200)
+              echo "Render deployment started."
+              ;;
+            202)
+              echo "Render deployment queued."
+              ;;
+            *)
+              echo "Unexpected response: HTTP $STATUS"
+              exit 1
+              ;;
+          esac
