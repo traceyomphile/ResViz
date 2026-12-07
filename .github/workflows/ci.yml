@@ -11,7 +11,7 @@ permissions:
 
 concurrency:
   group: resviz-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
 
@@ -261,7 +261,7 @@ jobs:
   deploy_backend:
     name: Deploy Backend to Render
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
 
     needs:
       - publish
@@ -308,3 +308,184 @@ jobs:
               exit 1
               ;;
           esac
+
+
+      - name: Wait for Render deployment
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_SERVICE_ID: ${{ secrets.RENDER_SERVICE_ID }}
+
+        run: |
+          DEPLOY_ID=$(jq -er \
+            '.deploy.id // .id' \
+            "$RUNNER_TEMP/render-deploy.json")
+
+          if [ -z "$DEPLOY_ID" ]; then
+            echo "No deployment ID returned by Render."
+            exit 1
+          fi
+
+          echo "Monitoring deployment: $DEPLOY_ID"
+
+          for attempt in $(seq 1 40); do
+
+            RESPONSE=$(curl -fsS \
+              --max-time 20 \
+              -H "Authorization: Bearer $RENDER_API_KEY" \
+              "https://api.render.com/v1/services/$RENDER_SERVICE_ID/deploys/$DEPLOY_ID")
+
+            STATUS=$(echo "$RESPONSE" | jq -er '.status')
+
+            echo "Attempt $attempt: $STATUS"
+
+            case "$STATUS" in
+              live)
+                echo "Backend deployment successful."
+                exit 0
+                ;;
+
+              build_failed|update_failed|pre_deploy_failed|canceled|deactivated)
+                echo "Backend deployment failed: $STATUS"
+                exit 1
+                ;;
+
+              *)
+                sleep 10
+                ;;
+            esac
+
+          done
+
+          echo "Backend deployment timed out."
+          exit 1
+
+
+  # ==========================
+  # Vercel Deployment
+  # ==========================
+
+  deploy_frontend:
+    name: Deploy Frontend to Vercel
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    needs:
+      - deploy_backend
+
+    if: github.event_name == 'push' && github.ref == 'refs/heads/ScrumMaster'
+
+    permissions:
+      contents: read
+
+    env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+
+      - name: Install Vercel CLI
+        run: npm install --global vercel@latest
+
+      - name: Pull Vercel configuration
+        run: |
+          vercel pull --yes \
+            --environment=production \
+            --token="$VERCEL_TOKEN"
+
+      - name: Build frontend for production
+        run: |
+          vercel build --prod \
+            --token="$VERCEL_TOKEN"
+
+      - name: Deploy frontend
+        run: |
+          vercel deploy --prebuilt --prod \
+            --token="$VERCEL_TOKEN"
+
+
+  # ==========================
+  # Production Smoke Tests
+  # ==========================
+
+  smoke_test:
+    name: Production Smoke Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    needs:
+      - deploy_frontend
+
+    permissions: {}
+
+    env:
+      FRONTEND_URL: https://res-viz.vercel.app
+      BACKEND_URL: https://resviz-backend.onrender.com
+
+    steps:
+      - name: Check backend availability
+        run: |
+          curl -fsS \
+            --retry 5 \
+            --retry-delay 5 \
+            --max-time 90 \
+            "$BACKEND_URL/api/health" \
+            | jq -e '.status == "healthy"'
+
+      - name: Check frontend availability
+        run: |
+          curl -fsS \
+            --max-time 60 \
+            "$FRONTEND_URL/" > /dev/null
+
+      - name: Check Vercel API proxy
+        run: |
+          curl -fsS \
+            --max-time 90 \
+            "$FRONTEND_URL/api/health" \
+            | jq -e '.status == "healthy"'
+
+      - name: Verify production session management
+        run: |
+          COOKIE_FILE=$(mktemp)
+          trap 'rm -f "$COOKIE_FILE"' EXIT
+
+          TAB_ID="smoke-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+
+          FIRST=$(curl -fsS \
+            --max-time 90 \
+            -c "$COOKIE_FILE" \
+            -H "X-Tab-ID: $TAB_ID" \
+            "$FRONTEND_URL/api/session")
+
+          SECOND=$(curl -fsS \
+            --max-time 90 \
+            -b "$COOKIE_FILE" \
+            -H "X-Tab-ID: $TAB_ID" \
+            "$FRONTEND_URL/api/session")
+
+          FIRST_ID=$(echo "$FIRST" | jq -er '.session_id')
+          SECOND_ID=$(echo "$SECOND" | jq -er '.session_id')
+
+          if [ "$FIRST_ID" != "$SECOND_ID" ]; then
+            echo "Session restoration failed."
+            exit 1
+          fi
+
+          echo "Production session management passed."
+
+          curl -fsS \
+            --max-time 30 \
+            -X DELETE \
+            -b "$COOKIE_FILE" \
+            -H "X-Tab-ID: $TAB_ID" \
+            "$FRONTEND_URL/api/session"
+
+          echo "Test session cleaned up."

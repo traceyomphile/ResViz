@@ -19,3 +19,5 @@ Backend/.pytest_cache/
 frontend/certs/
 resviz-cookies.txt
 Backend/.env.test
+.vercel/
+.env*
